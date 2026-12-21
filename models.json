@@ -1,0 +1,26 @@
+{
+  "train30": {
+    "threshold": 0.3,
+    "paths": 4012,
+    "bytes": 1398388585,
+    "sha256": "a8a94b497dba3f946ccf41f78a59f5bc77ecf5961c31c46b2ecf115ccf13f2c1"
+  },
+  "train100": {
+    "threshold": 0.35,
+    "paths": 4395,
+    "bytes": 1398395834,
+    "sha256": "8624981626f0320b6fb1f15bb29758585805aedc871b4beea36b740e86592a24"
+  },
+  "hit-ec-pocket": {
+    "threshold": 0.4,
+    "paths": 3394,
+    "bytes": 1398382095,
+    "sha256": "66e47757aa778834cba4fadb91807995a702acede6defaa4bc4d0bd4a69529f5"
+  },
+  "expanded": {
+    "threshold": 0.36,
+    "paths": 5608,
+    "bytes": 1398534202,
+    "sha256": "087a0cafb3926e4e866eaa046510f5ea4dfc4aa5a77bae8c44419c92be48d136"
+  }
+}

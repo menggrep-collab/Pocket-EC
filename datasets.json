@@ -1,0 +1,44 @@
+{
+  "train30": {
+    "counts": {
+      "excluded": 25328,
+      "train": 217985,
+      "validation": 10423
+    },
+    "sha256": "62b70661d829b31470c7d203fbb812af7e40022785e97b1314b73433e040c7c4"
+  },
+  "price-149": {
+    "counts": {
+      "test": 149
+    },
+    "sha256": "04e81cbe96c3f3d80516e7fdf948d27b6c5c82a0b32cda79e349090e999e4d99"
+  },
+  "test_ec": {
+    "counts": {
+      "test": 468
+    },
+    "sha256": "bdbe6f5cfc5adb2e7e45678d1d2f60bc666f87780b55bfe89b07aa510e86ac28"
+  },
+  "train100": {
+    "counts": {
+      "train": 222987,
+      "excluded": 25492,
+      "validation": 10580
+    },
+    "sha256": "f86665d77a384fd1f49305172f50a5fe3b37db0233fc1f67e120bd44ae8739c1"
+  },
+  "hit-ec-pocket-data": {
+    "counts": {
+      "train": 199055,
+      "validation": 8849,
+      "excluded": 113
+    },
+    "sha256": "730df335f879b591a2225367142d867d51e17a892925c6f3270cb91ae1606e42"
+  },
+  "new-28245": {
+    "counts": {
+      "test": 16343
+    },
+    "sha256": "727c14fcfb1c54f5a9ca7857abba65d15e02f15079c1b1c2565f44029d541118"
+  }
+}
