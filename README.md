@@ -19,7 +19,7 @@ All four checkpoints use the **250M + 100M** configuration, with a pair of encod
 
 **Paper models.** Use the corresponding checkpoint for each reported benchmark. Each contains 349,533,632 parameters. The release provides one validation-selected model for each training cohort.
 
-**Expanded model.** This checkpoint uses the latest data available for the December 20, 2026 export. It contains 349,563,328 parameters. Pocket pretraining used 247,960 distinct unlabeled graphs, including 9,524 validation-side graphs. Supervised learning used labels from 238,136 training proteins. **No independent test set was held out.** Internal validation guided model selection and threshold calibration. It cannot establish generalization to unseen structures.
+**Expanded model.** This checkpoint uses the latest data available for the December 20, 2026 export. It contains 349,563,328 parameters. Pocket pretraining used 247,960 distinct unlabeled graphs, including 9,524 validation-side graphs. Supervised learning used labels from 238,136 training proteins. We used internal validation to select the checkpoint and calibrate the prediction threshold. No independent test set was held out for this model.
 
 ## Quick start
 
@@ -64,7 +64,7 @@ The predictor accepts the atom graph shown in [examples/pocket.npz](examples/poc
 - `top10` lists the ten highest scoring paths and their joint probabilities. `--all` adds a probability for every path in the vocabulary.
 - `selected` contains paths meeting the checkpoint threshold. If none passes, it contains the highest scoring path.
 
-The model always returns an EC prediction and cannot determine whether a protein is an enzyme. It cannot generate a complete EC outside the checkpoint vocabulary. The paper models use FP32 on CPU. The expanded model uses BF16 autocast on CPU and all models use BF16 autocast on CUDA. Hardware and precision can affect close rankings.
+Pocket-EC assumes the input protein is an enzyme and always returns at least one complete EC number from the checkpoint vocabulary. The paper models use FP32 on CPU. The expanded model uses BF16 autocast on CPU and all models use BF16 autocast on CUDA. Hardware and precision can affect close rankings.
 
 ## Data and verification
 
