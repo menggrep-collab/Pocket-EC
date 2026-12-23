@@ -4,7 +4,7 @@ Predict **Enzyme Commission (EC) numbers** from the three-dimensional structure 
 
 ![Pocket-EC inference workflow](docs/overview.svg)
 
-[Model downloads](https://github.com/menggrep-collab/Pocket-EC/releases/tag/models-250m-100m) · [Dataset guide](docs/data.md) · [Input example](examples/pocket.npz) · [Checksums](SHA256SUMS)
+[Quick start](#quick-start) · [Model downloads](https://github.com/menggrep-collab/Pocket-EC/releases/tag/models-250m-100m) · [Your own structure](#predict-from-your-own-structure) · [Residue attention](#optional-residue-attention) · [Datasets](docs/data.md) · [Checksums](SHA256SUMS)
 
 ## Choose a model
 
@@ -79,7 +79,21 @@ python -m pocket_ec weights/train100.pt query.npz --all > predictions.jsonl
 
 Each residue needs N, CA, C and O coordinates in ångströms. The converter retains observed side-chain atoms and constructs a virtual Cβ where necessary. Manually selected regions can differ from the pockets used for benchmarking.
 
-The predictor accepts the atom graph shown in [examples/pocket.npz](examples/pocket.npz) or the converter's numeric NPZ with `aa`, `coords5`, `xyz14`, `observed`, `geometry_mask` and `cb_source`. Give multiple files after the checkpoint to process them in order, one at a time.
+The predictor accepts either the [example atom graph](examples/pocket.npz) or a numeric NPZ from the converter. Pass multiple files after the checkpoint to process them in order. Each input produces one JSON line.
+
+<details>
+<summary>Numeric NPZ fields for a pocket of N residues</summary>
+
+| Array | Shape | Contents |
+| --- | --- | --- |
+| `aa` | N | Residue codes in [template order](pocket_ec/atom_templates.py) |
+| `coords5` | N × 5 × 3 | Coordinates of N, Cα, C, O and Cβ |
+| `xyz14` | N × 14 × 3 | Heavy-atom coordinates in residue-specific slots |
+| `observed` | N × 14 | Boolean mask of observed atoms |
+| `geometry_mask` | N × 14 | Boolean mask of atoms used for geometry features |
+| `cb_source` | N | Cβ status (0 unavailable, 1 observed, 2 virtual) |
+
+</details>
 
 ## Reading predictions
 
@@ -105,18 +119,34 @@ for row in sorted(attention["residues"], key=lambda r: r["rank"])[:5]:
 PY
 ```
 
-| Field | Meaning |
+#### Reading the four EC levels
+
+In the [Train100 example](examples/attention.json), **W231** has the highest mean attention among 17 pocket residues. The model predicts **EC 3.2.1.21**. Each row shows how much attention W231 receives when the model predicts the next part of that EC number.
+
+| JSON field | Known EC prefix | Predicted part | W231 attention |
+| --- | --- | ---: | ---: |
+| `L1` | Root | 3 | 21.05% |
+| `L2` | 3 | 2 | 21.42% |
+| `L3` | 3.2 | 1 | 15.91% |
+| `L4` | 3.2.1 | 21 | 16.58% |
+
+The JSON stores these weights as fractions. At each level, the weights across all pocket residues sum to one. We compute the cross-attention softmax in FP32 from the prediction pass and average across 8 fusion blocks and 16 heads. Attention describes which residues the model focuses on. Establishing a residue's effect on enzyme activity requires experimental evidence.
+
+#### Residue identifiers and ranking
+
+| JSON field | Meaning |
 | --- | --- |
-| `node_index`, `aa` | Zero-based pocket row and one-letter amino acid code |
-| `chain`, `author_residue_id` | Structure identifiers including insertion codes, when present |
-| `position`, `label_seq_id` | Original sequence and structure positions when supplied by the graph |
-| `pythia_probability` | Pocket membership score from automatic extraction, when present |
-| `L1`, `L2`, `L3`, `L4` | Fraction of attention assigned to this residue for each EC decision |
-| `mean`, `rank` | Equal-weight average over the four levels and descending one-based rank, with ties in input order |
+| `mean` | Average of the four attention weights, 18.74% for W231 |
+| `rank` | Rank by descending mean, starting at 1. Ties follow input order. |
+| `node_index` | Zero-based row in the pocket graph |
+| `aa` | One-letter amino acid code |
+| `chain` | Author chain ID, when available |
+| `author_residue_id` | Author residue number with any insertion code |
+| `position` | Sequence position supplied by the input graph |
+| `label_seq_id` | Sequence identifier from the structure file |
+| `pythia_probability` | Pocket membership probability from automatic extraction |
 
-Each level sums to one over the pocket. For EC `3.2.1.21`, the four queries use the root, `3`, `3.2` and `3.2.1`. We compute the cross-attention softmax in FP32 from the same forward pass, then average across 8 fusion blocks and 16 heads. These weights describe the model's allocation of attention. Experimental evidence is needed to establish a residue's effect on enzyme activity.
-
-Older numeric NPZ files may only contain pocket indices. Re-run the converter on the original structure to preserve author IDs.
+Structure identifiers and pocket scores appear when supplied by the input. Older numeric NPZ files may only contain pocket indices. Re-run the converter on the original structure to preserve author IDs.
 
 ## Data and verification
 
