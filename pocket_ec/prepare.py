@@ -1,6 +1,7 @@
-"""Convert one user-selected pocket from PDB or mmCIF to a numeric NPZ."""
+"""Extract a predicted or manually selected pocket from a PDB or mmCIF chain."""
 
 import argparse
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -10,24 +11,39 @@ from .atoms import THREE
 from .graph import SLOTS
 
 
-def extract(source, chain, selection):
+def extract(source, chain, selection=None, *, detector=None):
+    if (selection is None) == (detector is None):
+        raise ValueError("Choose either a residue selection or a pocket detector")
     parser = MMCIFParser if source.suffix.lower() in (".cif", ".mmcif") else PDBParser
     model = parser(QUIET=True).get_structure("input", str(source))[0]
     residues = []
     found = set()
+    positions = []
+    if chain not in model:
+        raise ValueError(f"Chain {chain!r} not found in the first model")
+    sequence_index = 0
     for residue in model[chain]:
         hetero, number, insertion = residue.id
         key = str(number) + insertion.strip()
-        if hetero.strip() or key not in selection:
+        if hetero.strip():
+            continue
+        sequence_index += 1
+        if detector is not None:
+            if residue.resname not in THREE or not all(
+                atom in residue for atom in ("N", "CA", "C", "O")
+            ):
+                continue
+        elif key not in selection:
             continue
         if residue.resname not in THREE:
             raise ValueError(f"Non-standard residue {key}")
         residues.append(residue)
+        positions.append(sequence_index)
         found.add(key)
-    if found != selection:
+    if selection is not None and found != selection:
         raise ValueError(f"Unresolved author residue IDs: {sorted(selection - found)}")
     n = len(residues)
-    if not 11 <= n <= 253:
+    if n < 11 or (selection is not None and n > 253):
         raise ValueError("Select 11 to 253 unique pocket residues")
     aa = np.array([THREE.index(r.resname) for r in residues], dtype=np.int64)
     xyz = np.zeros((n, 14, 3), dtype=np.float32)
@@ -52,31 +68,68 @@ def extract(source, chain, selection):
     mask = obs.copy()
     flipped = obs[:, 4] & (np.linalg.det(xyz[:, [0, 2, 4]] - ca[:, None]) <= 0)
     mask[flipped, 4:] = False
-    return dict(
+    arrays = dict(
         aa=aa,
+        chain=np.asarray(chain),
+        author_residue_id=np.asarray(
+            [str(r.id[1]) + r.id[2].strip() for r in residues]
+        ),
         coords5=coords,
         xyz14=xyz,
         observed=obs,
         geometry_mask=mask,
         cb_source=np.where(flipped, 0, 1 + missing.astype(np.int64)),
     )
+    if detector is not None:
+        from .pythia import score
+
+        probabilities = score(detector, aa, coords, positions)
+        keep = probabilities >= 0.60
+        count = int(keep.sum())
+        if not 11 <= count <= 253:
+            raise ValueError(
+                f"Pythia selected {count} residues at 0.60. Pocket-EC requires 11 to 253."
+            )
+        arrays["pythia_probability"] = probabilities
+        arrays = {k: v[keep] if v.ndim else v for k, v in arrays.items()}
+    return arrays
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("structure", type=Path)
     parser.add_argument("--chain", required=True)
-    parser.add_argument(
+    method = parser.add_mutually_exclusive_group(required=True)
+    method.add_argument(
+        "--pythia-dir", type=Path, help="Path to the upstream pythia-pocket directory"
+    )
+    method.add_argument(
         "--residues",
-        required=True,
         help="Comma-separated author IDs, e.g. 23,25,25A,...",
     )
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
-    selection = {x.strip() for x in args.residues.split(",") if x.strip()}
-    arrays = extract(args.structure, args.chain, selection)
+    if args.pythia_dir:
+        import torch
+        from .pythia import load_detector
+
+        torch.set_num_threads(min(4, torch.get_num_threads()))
+        try:
+            detector = load_detector(args.pythia_dir)
+        except ImportError as exc:
+            parser.error(
+                f"{exc}. Install the optional dependencies with pip install '.[pythia]'"
+            )
+        arrays = extract(args.structure, args.chain, detector=detector)
+    else:
+        selection = {x.strip() for x in args.residues.split(",") if x.strip()}
+        arrays = extract(args.structure, args.chain, selection)
     with args.output.open("xb") as stream:
         np.savez_compressed(stream, **arrays)
+    print(
+        f"Saved {len(arrays['aa'])} residues from chain {args.chain} to {args.output}",
+        file=sys.stderr,
+    )
 
 
 if __name__ == "__main__":

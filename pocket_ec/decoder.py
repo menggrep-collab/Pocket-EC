@@ -1,6 +1,5 @@
 """Exact prefix-tree decoding over a trainable pocket and EC encoder."""
 from collections import defaultdict
-from contextlib import contextmanager
 from dataclasses import dataclass
 import math
 
@@ -173,10 +172,12 @@ class DecoderBlock(nn.Module):
             hidden = F.scaled_dot_product_attention(q, k, v, attn_mask=causal)
         return self.self_out(hidden.transpose(1, 2).flatten(-2))
 
-    def forward(self, x, memory, valid, causal, ancestry, sparse, tile):
+    def forward(self, x, memory, valid, causal, ancestry, sparse, tile, capture=None):
         x = x + self.self_attention(x, causal, ancestry, sparse)
         k, v = map(self.split_heads, self.cross_kv(memory).chunk(2, -1))
         q = self.split_heads(self.cross_q(self.norm2(x)))
+        if capture is not None:
+            capture.append((q, k))
         attended = F.scaled_dot_product_attention(q, k, v, attn_mask=valid[:, None, None, :])
         x = x + self.cross_out(attended.transpose(1, 2).flatten(-2))
         return x + torch.cat([self.ffn(self.norm3(part)) for part in x.split(tile or x.shape[1], dim=1)], dim=1)
@@ -195,7 +196,7 @@ class Fusion(nn.Module):
                                   nn.Linear(config.prediction_hidden, pocket.ec_width, bias=False),
                                   nn.LayerNorm(pocket.ec_width))
 
-    def forward(self, pocket, valid, prefixes, depth, ancestry, sparse=False, remat=False, tile=0):
+    def forward(self, pocket, valid, prefixes, depth, ancestry, sparse=False, remat=False, tile=0, capture=None):
         memory = self.pocket_input(pocket)
         x = self.prefix_input(prefixes) + self.depth(depth).to(memory.dtype)
         x = x.to(memory.dtype).unsqueeze(0).expand(len(pocket), -1, -1)
@@ -203,7 +204,7 @@ class Fusion(nn.Module):
                                       torch.arange(len(ancestry), device=ancestry.device)).logical_and(
                                           ancestry[..., None] >= 0).any(1)
         for layer in self.layers:
-            arguments = (x, memory, valid, causal, ancestry, sparse, tile)
+            arguments = (x, memory, valid, causal, ancestry, sparse, tile, capture)
             x = checkpoint(layer, *arguments, use_reentrant=False) if remat else layer(*arguments)
         return self.head(self.norm(x))
 
@@ -262,7 +263,7 @@ class Predictor(nn.Module):
         self.geometry = Residual(bottleneck)
         self.fusion = Fusion(interface, DecoderConfig())
 
-    def forward(self, batch):
+    def forward(self, batch, *, capture=None):
         nodes = self.pocket(batch)
         hidden = self.adapt(nodes[..., :-28])
         if self.expanded:
@@ -272,5 +273,5 @@ class Predictor(nn.Module):
             enriched = self.geometry(hidden, batch)
         memory = torch.cat((enriched, nodes[..., -28:]), -1)
         queries = self.ec(self.tree.tokens)[:, 0]
-        hidden = self.fusion(memory, batch.valid, queries, self.tree.depth, self.tree.ancestry)
+        hidden = self.fusion(memory, batch.valid, queries, self.tree.depth, self.tree.ancestry, capture=capture)
         return self.tree.edges(hidden, self.ec.words)

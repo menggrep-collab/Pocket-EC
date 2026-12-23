@@ -45,7 +45,30 @@ The download command uses the GitHub CLI. You can also save any checkpoint from 
 
 ## Predict from your own structure
 
-Start with **11–253 pocket residues** from one chain. The study used Pythia residue scores of at least 0.60 with valid backbone coordinates. The optional converter accepts your own selection of standard residues from the first model of a PDB or mmCIF file. It uses author chain and residue IDs, including insertion codes. It does not locate pockets automatically.
+### Detect the pocket from a full PDB or mmCIF chain
+
+Use [Pythia-Pocket](https://github.com/Wublab/Pythia/tree/400d89ff0bb1b66ec5906ba4843d17fe68ff2d44/pythia-pocket) to score residues, then run Pocket-EC on the extracted pocket. From the Pocket-EC directory, install the optional dependencies and obtain the upstream code and `model-fl-b.pt` weights once.
+
+```bash
+python -m pip install '.[pythia]'
+git clone https://github.com/Wublab/Pythia.git ../Pythia
+git -C ../Pythia checkout 400d89ff0bb1b66ec5906ba4843d17fe68ff2d44
+export PYTHIA_DIR=../Pythia/pythia-pocket
+```
+
+Try the PDB included with Pythia or substitute your own file and chain ID.
+
+```bash
+python -m pocket_ec.prepare "$PYTHIA_DIR/aes72_af3.pdb" --chain A \
+  --pythia-dir "$PYTHIA_DIR" --output pocket.npz
+python -m pocket_ec weights/train100.pt pocket.npz --attention > predictions.jsonl
+```
+
+The converter uses the first structural model and one author chain. It verifies the upstream files, scores standard residues with complete backbone coordinates on CPU in FP32 and retains all residues with probability **≥ 0.60** as one pocket. The output must contain **11–253 residues**. The example yields 36. The converter stops if the count is outside this range or the output file already exists. Sequence offsets follow the order of residues in the structure file. Missing stretches without coordinate records can affect these offsets.
+
+### Select known residues manually
+
+Supply comma-separated author residue IDs, including insertion codes such as `25A`. This mode works with the base installation.
 
 ```bash
 # Supply the comma-separated residue IDs of your pocket in residues.txt
@@ -65,6 +88,35 @@ The predictor accepts the atom graph shown in [examples/pocket.npz](examples/poc
 - `selected` contains paths meeting the checkpoint threshold. If none passes, it contains the highest scoring path.
 
 Pocket-EC assumes the input protein is an enzyme and always returns at least one complete EC number from the checkpoint vocabulary. The paper models use FP32 on CPU. The expanded model uses BF16 autocast on CPU and all models use BF16 autocast on CUDA. Hardware and precision can affect close rankings.
+
+### Optional residue attention
+
+Add `--attention` to include `attention.ec` and `attention.residues` for the winning complete path. Use it alone or with `--all`. See the [sample output](examples/attention.json) for the Train100 CPU run.
+
+```bash
+python -m pocket_ec weights/train100.pt examples/pocket.npz --attention --device cpu > example.jsonl
+python - <<'PY'
+import json
+with open("example.jsonl") as stream:
+    attention = json.loads(next(stream))["attention"]
+print(attention["ec"])
+for row in sorted(attention["residues"], key=lambda r: r["rank"])[:5]:
+    print(row)
+PY
+```
+
+| Field | Meaning |
+| --- | --- |
+| `node_index`, `aa` | Zero-based pocket row and one-letter amino acid code |
+| `chain`, `author_residue_id` | Structure identifiers including insertion codes, when present |
+| `position`, `label_seq_id` | Original sequence and structure positions when supplied by the graph |
+| `pythia_probability` | Pocket membership score from automatic extraction, when present |
+| `L1`, `L2`, `L3`, `L4` | Fraction of attention assigned to this residue for each EC decision |
+| `mean`, `rank` | Equal-weight average over the four levels and descending one-based rank, with ties in input order |
+
+Each level sums to one over the pocket. For EC `3.2.1.21`, the four queries use the root, `3`, `3.2` and `3.2.1`. We compute the cross-attention softmax in FP32 from the same forward pass, then average across 8 fusion blocks and 16 heads. These weights describe the model's allocation of attention. Experimental evidence is needed to establish a residue's effect on enzyme activity.
+
+Older numeric NPZ files may only contain pocket indices. Re-run the converter on the original structure to preserve author IDs.
 
 ## Data and verification
 

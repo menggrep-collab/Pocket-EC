@@ -7,6 +7,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
+from .attention import describe, level_weights, residue_labels
 from .decoder import Candidates, Predictor
 from .graph import collate, convert, to_device
 from .standard import features
@@ -23,9 +24,10 @@ def load_model(path, device):
     return model.to(device).eval(), candidates.paths, key, raw["threshold"]
 
 
-def prepare(path, key):
+def prepare(path, key, *, attention=False):
     with np.load(path, allow_pickle=False) as data:
         graph = dict(data)
+    source = graph
     if "coords5" not in graph:
         graph = convert(graph)
     fields = ("aa", "coords5", "xyz14", "observed", "geometry_mask", "cb_source")
@@ -59,13 +61,16 @@ def prepare(path, key):
     nodes, index, edges = build(
         aa.long(), coords.float(), xyz.float(), obs, mask, cb.long()
     )
-    return dict(
+    item = dict(
         aa=aa.long(),
         coords5=coords.float(),
         node_geom=nodes,
         edge_index=index,
         edge_geom=edges,
     )
+    if attention:
+        item["residues"] = residue_labels(source, aa.tolist())
+    return item
 
 
 def rank(probabilities, threshold):
@@ -75,16 +80,17 @@ def rank(probabilities, threshold):
 
 
 @torch.inference_mode()
-def predict(bundle, path, device, full=False):
+def predict(bundle, path, device, full=False, *, attention=False):
     model, paths, key, threshold = bundle
-    graph = prepare(path, key)
+    graph = prepare(path, key, attention=attention)
+    capture = [] if attention else None
     batch = to_device(collate([graph]), device)
     with torch.autocast(
         device_type=device.type,
         dtype=torch.bfloat16,
         enabled=device.type == "cuda" or key == "expanded",
     ):
-        edges = model(batch)
+        edges = model(batch, capture=capture)
     p = model.tree.accumulate(edges)[-1].exp()[0].cpu().numpy()
     if not np.isclose(p.sum(dtype=float), 1, atol=1e-5):
         raise ValueError("Invalid path distribution")
@@ -105,6 +111,12 @@ def predict(bundle, path, device, full=False):
     )
     if full:
         result["probabilities"] = dict(zip(names, p.tolist()))
+    if attention:
+        indices = [model.tree.prefix_index[winner[:k]] for k in range(4)]
+        weights = level_weights(capture, indices, batch.valid)
+        result["attention"] = dict(
+            ec=result["top1"], residues=describe(graph["residues"], weights)
+        )
     return result
 
 
@@ -116,6 +128,11 @@ def main():
     cli.add_argument(
         "--all", action="store_true", help="Include every complete path probability"
     )
+    cli.add_argument(
+        "--attention",
+        action="store_true",
+        help="Include per-residue L1 through L4 attention for the top complete EC path",
+    )
     args = cli.parse_args()
     device = torch.device(args.device)
     if device.type == "cpu":
@@ -123,7 +140,10 @@ def main():
     bundle = load_model(args.weights, device)
     for path in args.graphs:
         print(
-            json.dumps(predict(bundle, path, device, args.all), allow_nan=False),
+            json.dumps(
+                predict(bundle, path, device, args.all, attention=args.attention),
+                allow_nan=False,
+            ),
             flush=True,
         )
 
