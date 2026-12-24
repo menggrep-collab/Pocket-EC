@@ -4,7 +4,7 @@ Predict **Enzyme Commission (EC) numbers** from the three-dimensional structure 
 
 ![Pocket-EC inference workflow](docs/overview.svg)
 
-[Quick start](#quick-start) · [Model downloads](https://github.com/menggrep-collab/Pocket-EC/releases/tag/models-250m-100m) · [Your own structure](#predict-from-your-own-structure) · [Residue attention](#optional-residue-attention) · [Datasets](docs/data.md) · [Checksums](SHA256SUMS)
+[Quick start](#quick-start) · [Model downloads](https://github.com/menggrep-collab/Pocket-EC/releases/tag/models-250m-100m) · [Your own structure](#predict-from-your-own-structure) · [Residue attention](#optional-residue-attention) · [Datasets](docs/data.md) · [Checksums](SHA256SUMS) · [Contact](#contact)
 
 ## Choose a model
 
@@ -158,3 +158,7 @@ POCKET_EC_WEIGHTS=weights/train100.pt python -m unittest discover -s tests -v
 ```
 
 The [dataset guide](docs/data.md) describes the six CSV tables, supervised splits and pocket availability. [Model](models.json) and [dataset](datasets.json) manifests provide checksums and counts.
+
+## Contact
+
+If you have any questions about Pocket-EC, feel free to email me at [menggr25@tib.cas.cn](mailto:menggr25@tib.cas.cn).
