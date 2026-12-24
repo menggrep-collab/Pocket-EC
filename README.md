@@ -1,10 +1,12 @@
 # Pocket-EC
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-147D73.svg)](LICENSE)
+
 Predict **Enzyme Commission (EC) numbers** from the three-dimensional structure of a protein pocket. Pocket-EC scores every complete EC path in a model's vocabulary and returns ranked predictions and calibrated multi-label calls.
 
 ![Pocket-EC inference workflow](docs/overview.svg)
 
-[Quick start](#quick-start) · [Model downloads](https://github.com/menggrep-collab/Pocket-EC/releases/tag/models-250m-100m) · [Your own structure](#predict-from-your-own-structure) · [Residue attention](#optional-residue-attention) · [Datasets](docs/data.md) · [Checksums](SHA256SUMS) · [Contact](#contact)
+[Quick start](#quick-start) · [Model downloads](https://github.com/menggrep-collab/Pocket-EC/releases/tag/models-250m-100m) · [Your own structure](#predict-from-your-own-structure) · [Residue attention](#optional-residue-attention) · [Datasets](docs/data.md) · [Checksums](SHA256SUMS) · [License](#license) · [Contact](#contact)
 
 ## Choose a model
 
@@ -32,7 +34,7 @@ python -m venv .venv
 source .venv/bin/activate
 python -m pip install .
 mkdir -p weights
-gh release download models-250m-100m -p train100.pt -D weights
+gh release download models-250m-100m -p train100.pt -p LICENSE -p THIRD_PARTY_NOTICES.md -D weights
 grep ' train100.pt$' SHA256SUMS | (cd weights && sha256sum -c -)
 python -m pocket_ec weights/train100.pt examples/pocket.npz --device cpu
 ```
@@ -154,10 +156,17 @@ Structure identifiers and pocket scores appear when supplied by the input. Older
 gh release download models-250m-100m -p datasets.zip
 grep ' datasets.zip$' SHA256SUMS | sha256sum -c -
 unzip datasets.zip -d data
+cp LICENSE THIRD_PARTY_NOTICES.md data/
 POCKET_EC_WEIGHTS=weights/train100.pt python -m unittest discover -s tests -v
 ```
 
 The [dataset guide](docs/data.md) describes the six CSV tables, supervised splits and pocket availability. [Model](models.json) and [dataset](datasets.json) manifests provide checksums and counts.
+
+## License
+
+The [MIT License](LICENSE) covers Pocket-EC's original source code, documentation, all four released model checkpoints and our contributions to the datasets, including the splits and pocket annotations.
+
+Third-party data and software retain their original terms. Please include the license and [third-party notices](THIRD_PARTY_NOTICES.md) when redistributing these materials.
 
 ## Contact
 

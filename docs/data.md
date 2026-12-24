@@ -2,6 +2,10 @@
 
 Download [datasets.zip](https://github.com/menggrep-collab/Pocket-EC/releases/download/models-250m-100m/datasets.zip) from the model release. The archive contains six UTF-8 CSV files. [The manifest](../datasets.json) gives row counts and SHA-256 checksums for individual tables.
 
+## License and attribution
+
+Pocket-EC's original dataset contributions are available under the [MIT License](../LICENSE). The source records retain their upstream terms. Keep the [third-party notices](../THIRD_PARTY_NOTICES.md) with the CSV files when sharing them.
+
 ## Training and validation
 
 | Table | Supervised training | Validation | Excluded |
