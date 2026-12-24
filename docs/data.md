@@ -1,5 +1,7 @@
 # Dataset guide
 
+For the separate collection of 135 designed enzymes, see the [CSV](../datasets/designed-enzymes.csv) and [evidence guide](designed-enzymes.md).
+
 Download [datasets.zip](https://github.com/menggrep-collab/Pocket-EC/releases/download/models-250m-100m/datasets.zip) from the model release. The archive contains six UTF-8 CSV files. [The manifest](../datasets.json) gives row counts and SHA-256 checksums for individual tables.
 
 ## License and attribution

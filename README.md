@@ -152,6 +152,18 @@ Structure identifiers and pocket scores appear when supplied by the input. Older
 
 ## Data and verification
 
+### Designed enzymes
+
+[Browse the CSV](datasets/designed-enzymes.csv) · [Download the CSV](https://github.com/menggrep-collab/Pocket-EC/releases/download/models-250m-100m/designed-enzymes.csv) · [Annotations and evidence](docs/designed-enzymes.md)
+
+The collection contains **135 distinct protein sequences** from enzyme design studies. Each row links a construct to its source, supported EC number or prefix, and sequence identity to its closest retrieved training match in each of the three paper cohorts. Use the cohort and evaluation depth fields to reproduce the corresponding analyses.
+
+```bash
+grep ' designed-enzymes.csv$' SHA256SUMS | (cd datasets && sha256sum -c -)
+```
+
+### Training and benchmark data
+
 ```bash
 gh release download models-250m-100m -p datasets.zip
 grep ' datasets.zip$' SHA256SUMS | sha256sum -c -
@@ -160,7 +172,7 @@ cp LICENSE THIRD_PARTY_NOTICES.md data/
 POCKET_EC_WEIGHTS=weights/train100.pt python -m unittest discover -s tests -v
 ```
 
-The [dataset guide](docs/data.md) describes the six CSV tables, supervised splits and pocket availability. [Model](models.json) and [dataset](datasets.json) manifests provide checksums and counts.
+The [dataset guide](docs/data.md) describes the six CSV tables in the archive, supervised splits and pocket availability. The [model](models.json) and [benchmark](datasets.json) manifests provide checksums and counts. The designed enzyme CSV is distributed separately.
 
 ## License
 
