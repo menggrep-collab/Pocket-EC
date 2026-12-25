@@ -19,7 +19,9 @@ def load_model(path, device):
     state = raw["state_dict"]
     width = state["geometry.delta.0.weight"].shape[0]
     key = raw["model_id"]
-    model = Predictor(candidates, width, key == "expanded")
+    # The original release predates the explicit scale field.
+    scale = raw.get("scale", "250m-100m")
+    model = Predictor(candidates, width, key == "expanded", scale=scale)
     model.load_state_dict(state, strict=True)
     return model.to(device).eval(), candidates.paths, key, raw["threshold"]
 
@@ -35,7 +37,7 @@ def prepare(path, key, *, attention=False):
     n = len(aa)
     if aa.is_floating_point() or cb.is_floating_point():
         raise ValueError("Residue and C-beta codes must be integers")
-    standard = key in ("train30", "train100")
+    standard = key.partition("-")[0] in ("train30", "train100")
     if not (
         11 <= n <= 253
         and aa.shape == cb.shape == (n,)

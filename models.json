@@ -3,24 +3,117 @@
     "threshold": 0.3,
     "paths": 4012,
     "bytes": 1398388585,
-    "sha256": "a8a94b497dba3f946ccf41f78a59f5bc77ecf5961c31c46b2ecf115ccf13f2c1"
+    "sha256": "a8a94b497dba3f946ccf41f78a59f5bc77ecf5961c31c46b2ecf115ccf13f2c1",
+    "scale": "250m-100m",
+    "parameters": 349533632,
+    "release": "models-250m-100m"
   },
   "train100": {
     "threshold": 0.35,
     "paths": 4395,
     "bytes": 1398395834,
-    "sha256": "8624981626f0320b6fb1f15bb29758585805aedc871b4beea36b740e86592a24"
+    "sha256": "8624981626f0320b6fb1f15bb29758585805aedc871b4beea36b740e86592a24",
+    "scale": "250m-100m",
+    "parameters": 349533632,
+    "release": "models-250m-100m"
   },
   "hit-ec-pocket": {
     "threshold": 0.4,
     "paths": 3394,
     "bytes": 1398382095,
-    "sha256": "66e47757aa778834cba4fadb91807995a702acede6defaa4bc4d0bd4a69529f5"
+    "sha256": "66e47757aa778834cba4fadb91807995a702acede6defaa4bc4d0bd4a69529f5",
+    "scale": "250m-100m",
+    "parameters": 349533632,
+    "release": "models-250m-100m"
   },
   "expanded": {
     "threshold": 0.36,
     "paths": 5608,
     "bytes": 1398534202,
-    "sha256": "087a0cafb3926e4e866eaa046510f5ea4dfc4aa5a77bae8c44419c92be48d136"
+    "sha256": "087a0cafb3926e4e866eaa046510f5ea4dfc4aa5a77bae8c44419c92be48d136",
+    "scale": "250m-100m",
+    "parameters": 349563328,
+    "release": "models-250m-100m"
+  },
+  "train30-50m-50m": {
+    "scale": "50m-50m",
+    "threshold": 0.33,
+    "paths": 4012,
+    "bytes": 400305113,
+    "sha256": "d130a1cf36b78426ae621b4093990aa27475929c3e4786eb6f5e1b0929737911",
+    "parameters": 100011984,
+    "release": "models-scaling"
+  },
+  "train100-50m-50m": {
+    "scale": "50m-50m",
+    "threshold": 0.26,
+    "paths": 4395,
+    "bytes": 400311718,
+    "sha256": "953071335ce514264f98961d70355ac3f1a489c463ae9af62d92ddedd4e05dd0",
+    "parameters": 100011984,
+    "release": "models-scaling"
+  },
+  "hit-ec-pocket-50m-50m": {
+    "scale": "50m-50m",
+    "threshold": 0.29,
+    "paths": 3394,
+    "bytes": 400297831,
+    "sha256": "f15a467743d2fad5f1e0759479c68ef3f0efedb426973097143b866e99a621ab",
+    "parameters": 100011984,
+    "release": "models-scaling"
+  },
+  "train30-50m-100m": {
+    "scale": "50m-100m",
+    "threshold": 0.29,
+    "paths": 4012,
+    "bytes": 600305830,
+    "sha256": "ab5e372a40df07ed9e1e102fbeafaf20c2447fcfe89ea1681c0774d89467a1e8",
+    "parameters": 150011984,
+    "release": "models-scaling"
+  },
+  "train100-50m-100m": {
+    "scale": "50m-100m",
+    "threshold": 0.34,
+    "paths": 4395,
+    "bytes": 600312435,
+    "sha256": "2dd47f92d2de0fccf128747c335c97f81ba9920fbf9cd020bfb544db6bbe03cb",
+    "parameters": 150011984,
+    "release": "models-scaling"
+  },
+  "hit-ec-pocket-50m-100m": {
+    "scale": "50m-100m",
+    "threshold": 0.4,
+    "paths": 3394,
+    "bytes": 600298740,
+    "sha256": "4f9dc1e178fac6b05eac7e7f07799e647730f79f2d28da44bc2f787acaa3251f",
+    "parameters": 150011984,
+    "release": "models-scaling"
+  },
+  "train30-100m-100m": {
+    "scale": "100m-100m",
+    "threshold": 0.29,
+    "paths": 4012,
+    "bytes": 800258355,
+    "sha256": "4f4bb41cc10c45111f75d60de4a5598e139842aa68628e17e97da30d475e8e72",
+    "parameters": 200000000,
+    "release": "models-scaling"
+  },
+  "train100-100m-100m": {
+    "scale": "100m-100m",
+    "threshold": 0.28,
+    "paths": 4395,
+    "bytes": 800264960,
+    "sha256": "b719231dd05c668a9c059ef8460375a4d48d1f88caa861568740e95270c8093b",
+    "parameters": 200000000,
+    "release": "models-scaling"
+  },
+  "hit-ec-pocket-100m-100m": {
+    "scale": "100m-100m",
+    "threshold": 0.34,
+    "paths": 3394,
+    "bytes": 800251265,
+    "sha256": "f718de6816d7943d28c6e342dfebc201ab1fc9cb5fe0456efeb61a359a5068cd",
+    "parameters": 200000000,
+    "release": "models-scaling"
   }
 }

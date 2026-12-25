@@ -1,3 +1,4 @@
+import json
 import os
 import tempfile
 import unittest
@@ -8,12 +9,49 @@ import torch
 
 from pocket_ec.__main__ import load_model, predict, prepare, rank
 from pocket_ec.attention import describe, level_weights
+from pocket_ec.decoder import ARCHITECTURES
 from pocket_ec.prepare import extract
 
 EXAMPLE = Path(__file__).resolve().parents[1] / "examples" / "pocket.npz"
+ROOT = EXAMPLE.parents[1]
 
 
 class PocketTests(unittest.TestCase):
+    def test_scale_manifest(self):
+        manifest = json.loads((ROOT / "models.json").read_text())
+        sums = dict(
+            line.split()[::-1]
+            for line in (ROOT / "SHA256SUMS").read_text().splitlines()
+        )
+        for scale, (pocket, decoder) in ARCHITECTURES.items():
+            with self.subTest(scale=scale):
+                suffix = "" if scale == "250m-100m" else "-" + scale
+                self.assertEqual(decoder.layers, 8)
+                self.assertEqual(decoder.width, 64 * decoder.heads)
+                self.assertEqual(pocket.width, 64 * pocket.heads)
+                for cohort in ("train30", "train100", "hit-ec-pocket"):
+                    name = cohort + suffix
+                    row = manifest[name]
+                    self.assertEqual(row["scale"], scale)
+                    self.assertEqual(row["paths"], manifest[cohort]["paths"])
+                    self.assertEqual(row["sha256"], sums[name + ".pt"])
+
+    def test_scale_residue_vocabulary(self):
+        with np.load(EXAMPLE, allow_pickle=False) as archive:
+            from pocket_ec.graph import convert
+
+            graph = convert(dict(archive))
+        graph["aa"][0] = 20
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "unknown.npz"
+            np.savez(path, **graph)
+            for cohort in ("train30-50m-50m", "train100-100m-100m"):
+                with self.assertRaises(ValueError):
+                    prepare(path, cohort)
+            self.assertEqual(
+                prepare(path, "hit-ec-pocket-50m-100m")["aa"][0].item(), 20
+            )
+
     @unittest.skipUnless(os.getenv("PYTHIA_DIR"), "set PYTHIA_DIR to pythia-pocket")
     def test_pythia(self):
         from pocket_ec.pythia import load_detector
@@ -98,6 +136,12 @@ class PocketTests(unittest.TestCase):
     def test_model(self):
         device = torch.device("cpu")
         bundle = load_model(Path(os.environ["POCKET_EC_WEIGHTS"]), device)
+        model, paths, key, threshold = bundle
+        meta = json.loads((ROOT / "models.json").read_text())[key]
+        self.assertEqual(model.scale, meta["scale"])
+        self.assertEqual(sum(p.numel() for p in model.parameters()), meta["parameters"])
+        self.assertEqual(len(paths), meta["paths"])
+        self.assertEqual(threshold, meta["threshold"])
         result = predict(bundle, EXAMPLE, device, full=True)
         detailed = predict(bundle, EXAMPLE, device, full=True, attention=True)
         attention = detailed.pop("attention")

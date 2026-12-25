@@ -250,18 +250,37 @@ class Residual(nn.Module):
 
 
 
+SMALL_DECODER = DecoderConfig(
+    width=704, heads=11, ffn=1496, adapter_hidden=264, prediction_hidden=768
+)
+SMALL_POCKET = ModelConfig(448, 7, expansion=4344, ffn_extra=512)
+ARCHITECTURES = {
+    "50m-50m": (SMALL_POCKET, SMALL_DECODER),
+    "50m-100m": (SMALL_POCKET, DecoderConfig()),
+    "100m-100m": (ModelConfig(448, 7, expansion=4344, ffn_extra=6704), DecoderConfig()),
+    "250m-100m": (ModelConfig(960, 15, expansion=9312, ffn_extra=3048), DecoderConfig()),
+}
+
+
 class Predictor(nn.Module):
-    def __init__(self, candidates, bottleneck, expanded):
+    def __init__(self, candidates, bottleneck, expanded, scale="250m-100m"):
         super().__init__()
+        if scale not in ARCHITECTURES:
+            raise ValueError(f"Unknown Pocket-EC scale: {scale!r}")
+        pocket, decoder = ARCHITECTURES[scale]
+        self.scale = scale
         self.expanded = expanded
         self.tree = PrefixTree(candidates)
         interface = ModelConfig(448, 7)
-        self.pocket = PocketMemory(ModelConfig(960, 15, expansion=9312, ffn_extra=3048))
+        self.pocket = PocketMemory(pocket)
         self.pocket.configure_memory(False, 4096)
         self.ec = ECEncoder(interface, candidates)
-        self.adapt = nn.Sequential(nn.LayerNorm(960), nn.Linear(960, 448))
+        self.adapt = (
+            nn.Identity() if pocket.width == interface.width else
+            nn.Sequential(nn.LayerNorm(pocket.width), nn.Linear(pocket.width, interface.width))
+        )
         self.geometry = Residual(bottleneck)
-        self.fusion = Fusion(interface, DecoderConfig())
+        self.fusion = Fusion(interface, decoder)
 
     def forward(self, batch, *, capture=None):
         nodes = self.pocket(batch)

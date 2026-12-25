@@ -6,11 +6,13 @@ Predict **Enzyme Commission (EC) numbers** from the three-dimensional structure 
 
 ![Pocket-EC inference workflow](docs/overview.svg)
 
-[Quick start](#quick-start) · [Model downloads](https://github.com/menggrep-collab/Pocket-EC/releases/tag/models-250m-100m) · [Your own structure](#predict-from-your-own-structure) · [Residue attention](#optional-residue-attention) · [Datasets](docs/data.md) · [Checksums](SHA256SUMS) · [License](#license) · [Contact](#contact)
+[Quick start](#quick-start) · [Model downloads](#choose-a-model) · [Scaling](#model-scaling) · [Your own structure](#predict-from-your-own-structure) · [Residue attention](#optional-residue-attention) · [Datasets](docs/data.md) · [Checksums](SHA256SUMS) · [License](#license) · [Contact](#contact)
 
 ## Choose a model
 
-All four checkpoints use the **250M + 100M** configuration, with a pair of encoders and an eight-block fusion decoder. Each file includes its EC vocabulary and validation-calibrated threshold.
+### Main paper and expanded models
+
+The [250M + 100M release](https://github.com/menggrep-collab/Pocket-EC/releases/tag/models-250m-100m) contains the three main paper checkpoints and the expanded model. Each file includes its EC vocabulary and validation-calibrated threshold.
 
 | Checkpoint | Intended use | Complete EC paths | Threshold |
 | --- | --- | ---: | ---: |
@@ -22,6 +24,27 @@ All four checkpoints use the **250M + 100M** configuration, with a pair of encod
 **Paper models.** Use the corresponding checkpoint for each reported benchmark. Each contains 349,533,632 parameters. The release provides one validation-selected model for each training cohort.
 
 **Expanded model.** This checkpoint uses the latest data available for the December 20, 2026 export. It contains 349,563,328 parameters. Pocket pretraining used 247,960 distinct unlabeled graphs, including 9,524 validation-side graphs. Supervised learning used labels from 238,136 training proteins. We used internal validation to select the checkpoint and calibrate the prediction threshold. No independent test set was held out for this model.
+
+### Model scaling
+
+The [scaling release](https://github.com/menggrep-collab/Pocket-EC/releases/tag/models-scaling) adds nine smaller checkpoints. Each column compares the four model sizes on the same training cohort. We provide the validation winner from the seed 42 run for each size and cohort.
+
+Each link downloads one checkpoint. The number shown is its validation-calibrated multi-label threshold. The first size covers the encoders and input projections. The second covers the fusion decoder and prediction head. Parameter counts are exact.
+
+| Encoders + decoder | Parameters | Train30 | Train100 | HIT-EC Pocket |
+| --- | ---: | ---: | ---: | ---: |
+| 50M + 50M | 100,011,984 | [0.33](https://github.com/menggrep-collab/Pocket-EC/releases/download/models-scaling/train30-50m-50m.pt) | [0.26](https://github.com/menggrep-collab/Pocket-EC/releases/download/models-scaling/train100-50m-50m.pt) | [0.29](https://github.com/menggrep-collab/Pocket-EC/releases/download/models-scaling/hit-ec-pocket-50m-50m.pt) |
+| 50M + 100M | 150,011,984 | [0.29](https://github.com/menggrep-collab/Pocket-EC/releases/download/models-scaling/train30-50m-100m.pt) | [0.34](https://github.com/menggrep-collab/Pocket-EC/releases/download/models-scaling/train100-50m-100m.pt) | [0.40](https://github.com/menggrep-collab/Pocket-EC/releases/download/models-scaling/hit-ec-pocket-50m-100m.pt) |
+| 100M + 100M | 200,000,000 | [0.29](https://github.com/menggrep-collab/Pocket-EC/releases/download/models-scaling/train30-100m-100m.pt) | [0.28](https://github.com/menggrep-collab/Pocket-EC/releases/download/models-scaling/train100-100m-100m.pt) | [0.34](https://github.com/menggrep-collab/Pocket-EC/releases/download/models-scaling/hit-ec-pocket-100m-100m.pt) |
+| 250M + 100M | 349,533,632 | [0.30](https://github.com/menggrep-collab/Pocket-EC/releases/download/models-250m-100m/train30.pt) | [0.35](https://github.com/menggrep-collab/Pocket-EC/releases/download/models-250m-100m/train100.pt) | [0.40](https://github.com/menggrep-collab/Pocket-EC/releases/download/models-250m-100m/hit-ec-pocket.pt) |
+
+Use **Pocket-EC 1.2.0 or later** for the smaller checkpoints. After the [installation steps](#quick-start), choose any file from the table. The loader selects the architecture automatically. The following example runs Train100 at 50M + 50M with residue attention.
+
+```bash
+gh release download models-scaling -p train100-50m-50m.pt -D weights
+grep ' train100-50m-50m.pt$' SHA256SUMS | (cd weights && sha256sum -c -)
+python -m pocket_ec weights/train100-50m-50m.pt examples/pocket.npz --attention --device cpu
+```
 
 ## Quick start
 
@@ -39,7 +62,7 @@ grep ' train100.pt$' SHA256SUMS | (cd weights && sha256sum -c -)
 python -m pocket_ec weights/train100.pt examples/pocket.npz --device cpu
 ```
 
-The download command uses the GitHub CLI. You can also save any checkpoint from the release page into `weights/`. Each file is about 1.4 GB. The sample pocket comes from LbBgl3 ([PMID 42646301](https://pubmed.ncbi.nlm.nih.gov/42646301/)). The example is a smoke test. Its expected result is shown below with the output shortened.
+The download command uses the GitHub CLI. You can also save any checkpoint from the release page into `weights/`. The 250M + 100M files are about 1.4 GB each. The smaller files range from 400 to 800 MB. The sample pocket comes from LbBgl3 ([PMID 42646301](https://pubmed.ncbi.nlm.nih.gov/42646301/)). The example is a smoke test. Its expected result is shown below with the output shortened.
 
 ```json
 {"model":"train100","threshold":0.35,"top1":"3.2.1.21","selected":["3.2.1.21"]}
@@ -132,7 +155,7 @@ In the [Train100 example](examples/attention.json), **W231** has the highest mea
 | `L3` | 3.2 | 1 | 15.91% |
 | `L4` | 3.2.1 | 21 | 16.58% |
 
-The JSON stores these weights as fractions. At each level, the weights across all pocket residues sum to one. We compute the cross-attention softmax in FP32 from the prediction pass and average across 8 fusion blocks and 16 heads. Attention describes which residues the model focuses on. Establishing a residue's effect on enzyme activity requires experimental evidence.
+The JSON stores these weights as fractions. At each level, the weights across all pocket residues sum to one. We compute the cross-attention softmax in FP32 from the prediction pass and average across all heads in all 8 fusion blocks. The 50M decoder uses 11 heads per block and the 100M decoder uses 16. Attention describes which residues the model focuses on. Establishing a residue's effect on enzyme activity requires experimental evidence.
 
 #### Residue identifiers and ranking
 
@@ -176,7 +199,7 @@ The [dataset guide](docs/data.md) describes the six CSV tables in the archive, s
 
 ## License
 
-The [MIT License](LICENSE) covers Pocket-EC's original source code, documentation, all four released model checkpoints and our contributions to the datasets, including the splits and pocket annotations.
+The [MIT License](LICENSE) covers Pocket-EC's original source code, documentation, all released Pocket-EC checkpoints and our contributions to the datasets, including the splits and pocket annotations.
 
 Third-party data and software retain their original terms. Please include the license and [third-party notices](THIRD_PARTY_NOTICES.md) when redistributing these materials.
 
